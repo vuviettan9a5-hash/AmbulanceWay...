@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Ambulance Way Map</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+
+    <style>
+        html, body { height: 100%; margin: 0; }
+        #map { height: 100%; }
+    </style>
+</head>
+<body>
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // --- Khởi tạo map và routing control ---
+    var map = L.map('map').setView([10.7769, 106.7009], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    var control = null;
+
+    // --- Hàm geocode (địa chỉ -> tọa độ) ---
+    function geocode(address) {
+        return fetch("https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(address), {
+            headers: {
+                "User-Agent": "MyApp/1.0 (vuviettan9a5@gmail.com)"
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data && data.length > 0) {
+                return {lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon)};
+            } else {
+                throw "Địa chỉ '" + address + "'";
+            }
+        });
+    }
+
+    // --- Hàm vẽ đường từ Android ---
+    function drawRouteFromAddress(fromAddress, toAddress) {
+        Promise.all([geocode(fromAddress), geocode(toAddress)])
+            .then(coords => {
+                var from = coords[0];
+                var to = coords[1];
+
+                if(control) {
+                    map.removeControl(control);
+                }
+
+                control = L.Routing.control({
+                    waypoints: [
+                        L.latLng(from.lat, from.lon),
+                        L.latLng(to.lat, to.lon)
+                    ],
+                    routeWhileDragging: false
+                }).addTo(map);
+
+                map.fitBounds([
+                    [from.lat, from.lon],
+                    [to.lat, to.lon]
+                ]);
+            })
+            .catch(err => alert("Không tìm thấy địa chỉ: " + err));
+    }
+
+    // --- Hàm vẽ marker bệnh viện ---
+    function addHospitalMarkers(hospitals) {
+        hospitals.forEach(h => {
+            L.marker([h.lat, h.lon])
+             .addTo(map)
+             .bindPopup(`<b>${h.name}</b><br>${h.address}<br>${h.phone}`);
+        });
+    }
+
+</script>
+</body>
+</html>
